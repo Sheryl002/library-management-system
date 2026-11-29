@@ -1,0 +1,118 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateBookDto } from './dto/create-book.dto';
+import { UpdateBookDto } from './dto/update-book.dto';
+
+interface FindAllParams {
+  genreId?: number;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+@Injectable()
+export class BooksService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private async assertGenreExists(genreId: number) {
+    const genre = await this.prisma.genre.findUnique({
+      where: { id: genreId },
+    });
+    if (!genre) {
+      throw new NotFoundException(`Genre ${genreId} not found`);
+    }
+  }
+
+  private async assertIsbnFree(isbn: string, ignoreId?: number) {
+    const clash = await this.prisma.book.findUnique({ where: { isbn } });
+    if (clash && clash.id !== ignoreId) {
+      throw new ConflictException(`ISBN ${isbn} is already in use`);
+    }
+  }
+
+  async create(dto: CreateBookDto) {
+    await this.assertGenreExists(dto.genreId);
+    if (dto.isbn) {
+      await this.assertIsbnFree(dto.isbn);
+    }
+    return this.prisma.book.create({
+      data: dto,
+      include: { genre: true },
+    });
+  }
+
+  async findAll({ genreId, search, page = 1, limit = 10 }: FindAllParams) {
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(100, Math.max(1, limit));
+
+    const where: Prisma.BookWhereInput = {};
+
+    if (genreId) {
+      where.genreId = genreId;
+    }
+
+    if (search && search.trim() !== '') {
+      where.OR = [
+        { title: { contains: search.trim(), mode: 'insensitive' } },
+        { author: { contains: search.trim(), mode: 'insensitive' } },
+      ];
+    }
+
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.book.findMany({
+        where,
+        include: { genre: true },
+        orderBy: { title: 'asc' },
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+      }),
+      this.prisma.book.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit),
+      },
+    };
+  }
+
+  async findOne(id: number) {
+    const book = await this.prisma.book.findUnique({
+      where: { id },
+      include: { genre: true },
+    });
+    if (!book) {
+      throw new NotFoundException(`Book ${id} not found`);
+    }
+    return book;
+  }
+
+  async update(id: number, dto: UpdateBookDto) {
+    await this.findOne(id);
+    if (dto.genreId) {
+      await this.assertGenreExists(dto.genreId);
+    }
+    if (dto.isbn) {
+      await this.assertIsbnFree(dto.isbn, id);
+    }
+    return this.prisma.book.update({
+      where: { id },
+      data: dto,
+      include: { genre: true },
+    });
+  }
+
+  async remove(id: number) {
+    await this.findOne(id);
+    return this.prisma.book.delete({ where: { id } });
+  }
+}
