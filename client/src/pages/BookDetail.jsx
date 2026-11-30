@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { useReadingList } from '../context/ReadingListContext.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL
 
 export default function BookDetail() {
   const { id } = useParams()
+  const { addBook, removeBook, isInList } = useReadingList()
   const [book, setBook] = useState(null)
   const [status, setStatus] = useState('loading')
   const [retryCount, setRetryCount] = useState(0)
@@ -79,6 +81,21 @@ export default function BookDetail() {
     )
   }
 
+  const saved = isInList(book.id)
+
+  function handleToggle() {
+    if (saved) {
+      removeBook(book.id)
+    } else {
+      addBook({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        genreName: book.genre?.name ?? '',
+      })
+    }
+  }
+
   return (
     <>
       {backLink}
@@ -109,6 +126,14 @@ export default function BookDetail() {
             </dd>
           </div>
         </dl>
+
+        <button
+          type="button"
+          className={saved ? 'btn btn--secondary' : 'btn'}
+          onClick={handleToggle}
+        >
+          {saved ? 'Remove from reading list' : 'Add to reading list'}
+        </button>
       </article>
     </>
   )

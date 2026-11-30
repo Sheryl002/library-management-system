@@ -1,30 +1,28 @@
-## Environment variables
+## Client (React + Vite)
 
-Copy `api/.env.example` to `api/.env` and fill in:
+A patron-facing catalog that browses and searches books from the API.
 
-- `DATABASE_URL`: your PostgreSQL connection string
-- `JWT_SECRET`: a long random string used to sign login tokens
+1. Make sure the API is running (`cd api && npm run start:dev`).
+2. `cd client`
+3. `npm install`
+4. `client/.env` already points at the API (`VITE_API_URL=http://localhost:3000`). Change it if your API runs elsewhere.
+5. `npm run dev`, then open http://localhost:5173
 
-## API overview
+Pages: `/` (book grid with debounced search and a genre filter) and
+`/books/:id` (full book details). Loading, error and empty states are handled
+in `BookGrid` and `BookDetail`.
+### Client state and auth
 
-| Method | Route | Access |
-| --- | --- | --- |
-| POST | `/auth/register` | public |
-| POST | `/auth/login` | public, returns a JWT |
-| GET | `/genres`, `/genres/:id` | public |
-| POST, PATCH, DELETE | `/genres`, `/genres/:id` | public in this version |
-| GET | `/books` | public, supports `genreId`, `search`, `page`, `limit` |
-| GET | `/books/:id` | public |
-| POST, PATCH, DELETE | `/books`, `/books/:id` | LIBRARIAN only |
-
-Import `docs/postman_collection.json` into Postman to try every endpoint. Run
-Register, then Login (it saves the token), then the rest.
-
-## Auth decisions
-
-Passwords are hashed with bcrypt before they are stored, and the hash is never
-returned. Login returns a signed JWT. `JwtAuthGuard` checks the token and
-`RolesGuard` checks `req.user.role` against the roles set with `@Roles()`.
-The register endpoint accepts an optional `role` so a LIBRARIAN account can be
-created for testing. In a production system, roles would be assigned by an
-admin and not chosen by the user.
+- **Reading list:** `ReadingListContext` uses a reducer (`ADD_BOOK`,
+  `REMOVE_BOOK`, `CLEAR_LIST`) and saves the list to `localStorage`, so it
+  survives page reloads. The navbar shows the live count.
+- **Login and register:** controlled forms that post to `/auth/login` and
+  `/auth/register`. The API does not return a token on register, so the
+  register page logs the user in straight after. The JWT is kept in
+  `localStorage` under `token`. This is simple, but a script injected into the
+  page could read it, so a production app might prefer an httpOnly cookie.
+- **Protected routes:** `ProtectedRoute` redirects to `/login` when there is no
+  token, and login sends the user back to the page they wanted.
+- **Space booking:** `/book-space` is a protected form (space dropdown, date,
+  start and end time). The API has no bookings endpoint yet, so the form only
+  validates and confirms the request on screen. It is not saved.
