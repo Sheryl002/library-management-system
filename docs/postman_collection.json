@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Library Management System API",
-    "description": "Run top to bottom: Register, Login (saves the token automatically), then Genres and Books.",
+    "description": "Run top to bottom: Register, Login (saves the token automatically), then Genres, Books, Borrow Requests and Bookings. Librarian requests need a LIBRARIAN account: the Register request creates one for testing.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -12,7 +12,9 @@
     { "key": "baseUrl", "value": "http://localhost:3000" },
     { "key": "token", "value": "" },
     { "key": "genreId", "value": "1" },
-    { "key": "bookId", "value": "1" }
+    { "key": "bookId", "value": "1" },
+    { "key": "borrowRequestId", "value": "1" },
+    { "key": "spaceId", "value": "1" }
   ],
   "item": [
     {
@@ -233,6 +235,179 @@
               "raw": "{{baseUrl}}/books/{{bookId}}",
               "host": ["{{baseUrl}}"],
               "path": ["books", "{{bookId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Borrow Requests",
+      "item": [
+        {
+          "name": "Create Borrow Request (from reading list)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) { const list = pm.response.json(); if (list.length) { pm.collectionVariables.set('borrowRequestId', list[0].id); } }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bookIds\": [4, 7]}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/borrow-requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["borrow-requests"]
+            }
+          }
+        },
+        {
+          "name": "My Borrow Requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/borrow-requests/mine",
+              "host": ["{{baseUrl}}"],
+              "path": ["borrow-requests", "mine"]
+            }
+          }
+        },
+        {
+          "name": "List All Borrow Requests (LIBRARIAN only)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/borrow-requests?status=PENDING",
+              "host": ["{{baseUrl}}"],
+              "path": ["borrow-requests"],
+              "query": [{ "key": "status", "value": "PENDING" }]
+            }
+          }
+        },
+        {
+          "name": "Approve Request (LIBRARIAN only)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"APPROVED\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/borrow-requests/{{borrowRequestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["borrow-requests", "{{borrowRequestId}}"]
+            }
+          }
+        },
+        {
+          "name": "Mark Borrowed (LIBRARIAN only)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"BORROWED\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/borrow-requests/{{borrowRequestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["borrow-requests", "{{borrowRequestId}}"]
+            }
+          }
+        },
+        {
+          "name": "Mark Returned (LIBRARIAN only, calculates fine if late)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"RETURNED\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/borrow-requests/{{borrowRequestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["borrow-requests", "{{borrowRequestId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "List Spaces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const spaces = pm.response.json(); if (pm.response.code === 200 && spaces.length) { pm.collectionVariables.set('spaceId', spaces[0].id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/spaces",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "spaces"]
+            }
+          }
+        },
+        {
+          "name": "Create Booking (409 if the space is already booked)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"spaceId\": {{spaceId}}, \"startTime\": \"2027-03-15T10:00:00.000Z\", \"endTime\": \"2027-03-15T11:00:00.000Z\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"]
+            }
+          }
+        },
+        {
+          "name": "My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/mine",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "mine"]
+            }
+          }
+        },
+        {
+          "name": "List All Bookings (LIBRARIAN only)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"]
             }
           }
         }

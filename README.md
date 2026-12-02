@@ -26,3 +26,32 @@ in `BookGrid` and `BookDetail`.
 - **Space booking:** `/book-space` is a protected form (space dropdown, date,
   start and end time). The API has no bookings endpoint yet, so the form only
   validates and confirms the request on screen. It is not saved.
+  ## Borrowing and space booking (API)
+
+| Method | Route | Access |
+| --- | --- | --- |
+| POST | `/borrow-requests` | logged in. Body: `{ "bookIds": [1, 2] }` (the reading list). Creates one PENDING request per book |
+| GET | `/borrow-requests/mine` | logged in |
+| GET | `/borrow-requests?status=` | LIBRARIAN only |
+| PATCH | `/borrow-requests/:id` | LIBRARIAN only. Body: `{ "status": "APPROVED" }`, and so on |
+| GET | `/bookings/spaces` | logged in |
+| POST | `/bookings` | logged in. Returns 409 if the space is already booked for an overlapping time |
+| GET | `/bookings/mine` | logged in |
+| GET | `/bookings` | LIBRARIAN only |
+
+**Borrow flow.** A request moves `PENDING → APPROVED → BORROWED → RETURNED`
+(or `REJECTED`). Other jumps are refused with 400. Marking a request BORROWED
+sets the due date (14 days, or a date the librarian supplies). Marking it
+RETURNED calls `calculateFine(dueDate, returnDate, ratePerDay)`, which charges
+0.50 for every day started after the due date, and saves the result in
+`fineAmount`. Approving a request checks that a copy is free.
+
+**Booking conflicts.** Before creating a booking, the service uses Prisma
+`findFirst` to look for a confirmed booking in the same space that starts before
+the new one ends and ends after the new one starts. If it finds one, it throws a
+`ConflictException` (409). A booking that starts exactly when another ends is
+allowed.
+
+**Schema notes.** `fineAmount` is a Float for simplicity. A production system
+should store money as whole cents or a decimal type to avoid rounding errors.
+Run `cd api && npm test` to run the fine calculator unit tests.
